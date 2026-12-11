@@ -7,7 +7,8 @@ call freely.
 
 import asyncio
 import json
-from typing import Any
+from collections.abc import Mapping
+from typing import cast
 
 from mcp.types import TextContent, Tool, ToolAnnotations
 
@@ -478,7 +479,9 @@ READ_TOOLS: list[Tool] = [
 ]
 
 
-async def handle_check_installation(arguments: dict[str, Any] | None = None) -> list[TextContent]:
+async def handle_check_installation(
+    arguments: Mapping[str, object] | None = None,
+) -> list[TextContent]:
     """Return tshark/dumpcap version + path info."""
     del arguments
     from .utils import check_wireshark_installed
@@ -507,7 +510,9 @@ async def handle_check_installation(arguments: dict[str, Any] | None = None) -> 
     return [TextContent(type="text", text="\n".join(lines))]
 
 
-async def handle_list_interfaces(arguments: dict[str, Any] | None = None) -> list[TextContent]:
+async def handle_list_interfaces(
+    arguments: Mapping[str, object] | None = None,
+) -> list[TextContent]:
     """List interfaces visible to tshark -D."""
     del arguments
     try:
@@ -523,11 +528,11 @@ async def handle_list_interfaces(arguments: dict[str, Any] | None = None) -> lis
         return [TextContent(type="text", text=f"Error listing interfaces: {e}")]
 
 
-async def handle_read_pcap(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_read_pcap(arguments: Mapping[str, object]) -> list[TextContent]:
     """Read packets from a pcap file. Returns a 5-packet preview."""
-    file_path = arguments["file_path"]
-    packet_count = min(arguments.get("packet_count", 100), MAX_PACKET_COUNT)
-    display_filter = arguments.get("display_filter")
+    file_path = cast(str, arguments["file_path"])
+    packet_count = min(cast(int, arguments.get("packet_count", 100)), MAX_PACKET_COUNT)
+    display_filter = cast("str | None", arguments.get("display_filter"))
 
     try:
         validated_path = validate_file_path(file_path)
@@ -579,11 +584,11 @@ async def handle_read_pcap(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error reading pcap file: {e}")]
 
 
-async def handle_display_filter(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_display_filter(arguments: Mapping[str, object]) -> list[TextContent]:
     """Apply a display filter to a pcap file."""
-    file_path = arguments["file_path"]
-    filter_expr = arguments["filter"]
-    packet_count = min(arguments.get("packet_count", 100), MAX_PACKET_COUNT)
+    file_path = cast(str, arguments["file_path"])
+    filter_expr = cast(str, arguments["filter"])
+    packet_count = min(cast(int, arguments.get("packet_count", 100)), MAX_PACKET_COUNT)
 
     try:
         validated_path = validate_file_path(file_path)
@@ -626,9 +631,9 @@ async def handle_display_filter(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error applying display filter: {e}")]
 
 
-async def handle_summarize_pcap(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_summarize_pcap(arguments: Mapping[str, object]) -> list[TextContent]:
     """High-level pcap summary: I/O stats, proto hierarchy, top IP convs."""
-    file_path = arguments["file_path"]
+    file_path = cast(str, arguments["file_path"])
 
     try:
         validated_path = validate_file_path(file_path)
@@ -665,9 +670,9 @@ async def handle_summarize_pcap(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error summarizing pcap: {e}")]
 
 
-async def handle_stats_by_proto(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_stats_by_proto(arguments: Mapping[str, object]) -> list[TextContent]:
     """Protocol hierarchy statistics."""
-    file_path = arguments["file_path"]
+    file_path = cast(str, arguments["file_path"])
 
     try:
         validated_path = validate_file_path(file_path)
@@ -689,9 +694,9 @@ async def handle_stats_by_proto(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error generating statistics: {e}")]
 
 
-async def handle_follow_tcp(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_follow_tcp(arguments: Mapping[str, object]) -> list[TextContent]:
     """Follow a TCP stream and return its ASCII payload."""
-    file_path = arguments["file_path"]
+    file_path = cast(str, arguments["file_path"])
     stream_id = arguments.get("stream_id", 0)
 
     try:
@@ -716,9 +721,9 @@ async def handle_follow_tcp(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error following TCP stream: {e}")]
 
 
-async def handle_follow_udp(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_follow_udp(arguments: Mapping[str, object]) -> list[TextContent]:
     """Follow a UDP stream and return its ASCII payload."""
-    file_path = arguments["file_path"]
+    file_path = cast(str, arguments["file_path"])
     stream_id = arguments.get("stream_id", 0)
 
     try:
@@ -743,9 +748,9 @@ async def handle_follow_udp(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error following UDP stream: {e}")]
 
 
-async def handle_expert_info(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_expert_info(arguments: Mapping[str, object]) -> list[TextContent]:
     """Run ``tshark -z expert,<severity>`` and return grouped findings."""
-    file_path = arguments["file_path"]
+    file_path = cast(str, arguments["file_path"])
     severity = arguments.get("severity", "warn")
 
     try:
@@ -779,13 +784,15 @@ async def handle_expert_info(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error running expert analysis: {e}")]
 
 
-async def handle_decode_protocol(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_decode_protocol(arguments: Mapping[str, object]) -> list[TextContent]:
     """Extract per-packet protocol fields via ``tshark -T fields -e ...``."""
-    file_path = arguments["file_path"]
+    file_path = cast(str, arguments["file_path"])
     protocol = arguments["protocol"]
     user_fields = arguments.get("fields")
-    user_filter = arguments.get("filter")
-    packet_count = min(int(arguments.get("packet_count", 50)), MAX_PACKET_COUNT)
+    user_filter = cast("str | None", arguments.get("filter"))
+    packet_count = min(
+        int(cast("int | float | str", arguments.get("packet_count", 50))), MAX_PACKET_COUNT
+    )
 
     try:
         validated_path = validate_file_path(file_path)
@@ -872,12 +879,12 @@ async def handle_decode_protocol(arguments: dict[str, Any]) -> list[TextContent]
         return [TextContent(type="text", text=f"Error decoding protocol: {e}")]
 
 
-async def handle_protocol_stats(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_protocol_stats(arguments: Mapping[str, object]) -> list[TextContent]:
     """Run a whitelisted ``tshark -z`` aggregate-statistics variant."""
-    file_path = arguments["file_path"]
+    file_path = cast(str, arguments["file_path"])
     protocol = arguments.get("protocol", "")
     variant = arguments.get("variant", "")
-    max_lines = int(arguments.get("max_lines", 100))
+    max_lines = int(cast("int | float | str", arguments.get("max_lines", 100)))
     if max_lines <= 0:
         max_lines = 100
 
@@ -934,11 +941,11 @@ async def handle_protocol_stats(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error running stats: {e}")]
 
 
-async def handle_analyze_iec61850(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_analyze_iec61850(arguments: Mapping[str, object]) -> list[TextContent]:
     """Analyze GOOSE/SV/MMS health and return a worst-first text report."""
-    file_path = arguments["file_path"]
+    file_path = cast(str, arguments["file_path"])
     protocol = str(arguments.get("protocol", "")).strip().lower()
-    user_filter = arguments.get("filter")
+    user_filter = cast("str | None", arguments.get("filter"))
 
     try:
         if protocol not in BASE_FILTERS:

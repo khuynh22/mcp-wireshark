@@ -1,5 +1,3 @@
-from typing import Any
-
 from mcp.types import Tool, ToolAnnotations
 
 
@@ -8,7 +6,7 @@ def create_tool(
     name: str,
     description: str,
     annotations: ToolAnnotations,
-    input_schema: dict[str, Any],
+    input_schema: dict[str, object],
 ) -> Tool:
     return Tool.model_validate(
         {

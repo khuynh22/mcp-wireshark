@@ -3,9 +3,9 @@
 import asyncio
 import shutil
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import suppress
-from typing import Any
+from typing import cast
 
 from .types import PacketInfo
 
@@ -27,7 +27,7 @@ def check_wireshark_installed() -> dict[str, str | None]:
     }
 
 
-async def run_tshark(args: list[str], timeout: int = 30, input_data: str | None = None) -> str:
+async def run_tshark(args: list[str], timeout: float = 30, input_data: str | None = None) -> str:
     """
     Run tshark command asynchronously.
 
@@ -121,7 +121,7 @@ async def stream_tshark(
         raise RuntimeError(f"tshark failed: {error}")
 
 
-async def run_dumpcap(args: list[str], timeout: int = 30) -> str:
+async def run_dumpcap(args: list[str], timeout: float = 30) -> str:
     """
     Run dumpcap command asynchronously.
 
@@ -162,7 +162,7 @@ async def run_dumpcap(args: list[str], timeout: int = 30) -> str:
     return stdout.decode()
 
 
-def parse_packet_json(packet_json: dict[str, Any]) -> PacketInfo:
+def parse_packet_json(packet_json: Mapping[str, object]) -> PacketInfo:
     """
     Parse packet JSON from tshark into PacketInfo.
 
@@ -172,14 +172,15 @@ def parse_packet_json(packet_json: dict[str, Any]) -> PacketInfo:
     Returns:
         Parsed packet information
     """
-    layers = packet_json.get("_source", {}).get("layers", {})
-    frame = layers.get("frame", {})
+    source = cast(dict[str, object], packet_json.get("_source", {}))
+    layers = cast(dict[str, object], source.get("layers", {}))
+    frame = cast(dict[str, object], layers.get("frame", {}))
 
     # Extract basic info
     info: PacketInfo = {
-        "number": int(frame.get("frame.number", 0)),
-        "timestamp": frame.get("frame.time", ""),
-        "length": int(frame.get("frame.len", 0)),
+        "number": int(cast("int | str", frame.get("frame.number", 0))),
+        "timestamp": cast(str, frame.get("frame.time", "")),
+        "length": int(cast("int | str", frame.get("frame.len", 0))),
         "protocol": "",
         "source": "",
         "destination": "",
@@ -189,13 +190,13 @@ def parse_packet_json(packet_json: dict[str, Any]) -> PacketInfo:
 
     # Try to extract protocol info
     if "ip" in layers:
-        ip_layer = layers["ip"]
-        info["source"] = ip_layer.get("ip.src", "")
-        info["destination"] = ip_layer.get("ip.dst", "")
+        ip_layer = cast(dict[str, object], layers["ip"])
+        info["source"] = cast(str, ip_layer.get("ip.src", ""))
+        info["destination"] = cast(str, ip_layer.get("ip.dst", ""))
     elif "ipv6" in layers:
-        ipv6_layer = layers["ipv6"]
-        info["source"] = ipv6_layer.get("ipv6.src", "")
-        info["destination"] = ipv6_layer.get("ipv6.dst", "")
+        ipv6_layer = cast(dict[str, object], layers["ipv6"])
+        info["source"] = cast(str, ipv6_layer.get("ipv6.src", ""))
+        info["destination"] = cast(str, ipv6_layer.get("ipv6.dst", ""))
 
     # Get highest layer protocol
     if "tcp" in layers:
@@ -208,7 +209,7 @@ def parse_packet_json(packet_json: dict[str, Any]) -> PacketInfo:
         info["protocol"] = "ARP"
     else:
         # Use frame protocols field
-        protocols = frame.get("frame.protocols", "")
+        protocols = cast(str, frame.get("frame.protocols", ""))
         if protocols:
             info["protocol"] = protocols.split(":")[-1].upper()
 

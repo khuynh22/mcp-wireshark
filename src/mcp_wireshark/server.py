@@ -1,7 +1,7 @@
 """MCP server entry point. Tools live in read_tools.py and write_tools.py."""
 
-from collections.abc import Callable
-from typing import Any, cast
+from collections.abc import Awaitable, Callable, Mapping
+from typing import Protocol, cast
 
 from jsonschema import Draft202012Validator
 from mcp.server import Server
@@ -19,7 +19,9 @@ from .write_tools import WRITE_HANDLERS, WRITE_TOOLS
 
 _TOOLS = [*READ_TOOLS, *WRITE_TOOLS]
 _INPUT_VALIDATORS = {
-    tool.name: Draft202012Validator(tool.model_dump(by_alias=True)["inputSchema"])
+    tool.name: Draft202012Validator(
+        cast(dict[str, object], tool.model_dump(by_alias=True)["inputSchema"])
+    )
     for tool in _TOOLS
 }
 
@@ -39,7 +41,7 @@ async def list_tools() -> list[Tool]:
     return _TOOLS.copy()
 
 
-async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
+async def call_tool(name: str, arguments: Mapping[str, object]) -> list[TextContent]:
     """Route a tool call to the appropriate handler."""
     try:
         tools = check_wireshark_installed()
@@ -69,7 +71,7 @@ async def _list_tools_v2(_context: object, _params: object) -> ListToolsResult:
 
 
 async def _call_tool_v2(_context: object, params: CallToolRequestParams) -> CallToolResult:
-    arguments = params.arguments or {}
+    arguments: Mapping[str, object] = params.arguments or {}
     validator = _INPUT_VALIDATORS.get(params.name)
     if validator is not None:
         error = next(validator.iter_errors(arguments), None)
@@ -86,16 +88,27 @@ async def _call_tool_v2(_context: object, params: CallToolRequestParams) -> Call
     return CallToolResult(content=list(await call_tool(params.name, arguments)))
 
 
-def _create_app() -> Server[Any]:
+class _ServerV2Factory(Protocol):
+    def __call__(
+        self,
+        name: str,
+        /,
+        *,
+        on_list_tools: Callable[[object, object], Awaitable[ListToolsResult]],
+        on_call_tool: Callable[[object, CallToolRequestParams], Awaitable[CallToolResult]],
+    ) -> Server[object]: ...
+
+
+def _create_app() -> Server[object]:
     register_list_tools = getattr(Server, "list_tools", None)
     register_call_tool = getattr(Server, "call_tool", None)
     if register_list_tools is not None and register_call_tool is not None:
-        server: Server[Any] = Server("mcp-wireshark")
+        server: Server[object] = Server("mcp-wireshark")
         register_list_tools(server)(list_tools)
         register_call_tool(server)(call_tool)
         return server
 
-    create_server = cast(Callable[..., Server[Any]], Server)
+    create_server = cast(_ServerV2Factory, Server)
     return create_server(
         "mcp-wireshark",
         on_list_tools=_list_tools_v2,

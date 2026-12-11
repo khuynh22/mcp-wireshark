@@ -8,8 +8,9 @@ delete existing user data without an explicit path argument).
 
 import json
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import cast
 
 from mcp.types import TextContent, Tool, ToolAnnotations
 
@@ -98,14 +99,14 @@ WRITE_TOOLS: list[Tool] = [
 ]
 
 
-async def handle_live_capture(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_live_capture(arguments: Mapping[str, object]) -> list[TextContent]:
     """Capture live traffic from an interface."""
-    interface = arguments["interface"]
-    duration = min(arguments.get("duration", 10), MAX_DURATION_SECONDS)
-    packet_count = arguments.get("packet_count")
+    interface = cast(str, arguments["interface"])
+    duration = min(cast("int | float", arguments.get("duration", 10)), MAX_DURATION_SECONDS)
+    packet_count = cast("int | float | None", arguments.get("packet_count"))
     if packet_count:
         packet_count = min(packet_count, MAX_PACKET_COUNT)
-    display_filter = arguments.get("display_filter")
+    display_filter = cast("str | None", arguments.get("display_filter"))
 
     temp_path: str | None = None
     try:
@@ -167,12 +168,12 @@ async def handle_live_capture(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error during live capture: {e}")]
 
 
-async def handle_export_json(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_export_json(arguments: Mapping[str, object]) -> list[TextContent]:
     """Export packets to a JSON file at the user-supplied path."""
-    file_path = arguments["file_path"]
-    output_path = arguments["output_path"]
-    packet_count = min(arguments.get("packet_count", 1000), MAX_PACKET_COUNT)
-    display_filter = arguments.get("display_filter")
+    file_path = cast(str, arguments["file_path"])
+    output_path = cast(str, arguments["output_path"])
+    packet_count = min(cast(int, arguments.get("packet_count", 1000)), MAX_PACKET_COUNT)
+    display_filter = cast("str | None", arguments.get("display_filter"))
 
     try:
         validated_path = validate_file_path(file_path)

@@ -6,7 +6,6 @@ suite is easy to find and run.
 """
 
 from pathlib import Path
-from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -102,7 +101,7 @@ async def test_expert_info_severity_arg_passed_through(tmp_path: Path) -> None:
 
     captured: dict[str, list[str]] = {}
 
-    async def fake_tshark(args: list[str], **_: Any) -> str:
+    async def fake_tshark(args: list[str], **_: object) -> str:
         captured["args"] = args
         return FAKE_EXPERT
 
@@ -137,7 +136,7 @@ async def test_decode_protocol_curated_http_defaults(tmp_path: Path) -> None:
 
     captured: dict[str, list[str]] = {}
 
-    async def fake_tshark(args: list[str], **_: Any) -> str:
+    async def fake_tshark(args: list[str], **_: object) -> str:
         captured["args"] = args
         return FAKE_TSV_HTTP
 
@@ -181,7 +180,7 @@ async def test_decode_protocol_numeric_filter_allowed(tmp_path: Path) -> None:
 
     captured: dict[str, list[str]] = {}
 
-    async def fake_tshark(args: list[str], **_: Any) -> str:
+    async def fake_tshark(args: list[str], **_: object) -> str:
         captured["args"] = args
         return FAKE_TSV_GOOSE
 
@@ -227,7 +226,7 @@ async def test_decode_protocol_custom_fields_override(tmp_path: Path) -> None:
 
     captured: dict[str, list[str]] = {}
 
-    async def fake_tshark(args: list[str], **_: Any) -> str:
+    async def fake_tshark(args: list[str], **_: object) -> str:
         captured["args"] = args
         return "ftp.request.command\nUSER\n"
 
@@ -305,7 +304,7 @@ async def test_protocol_stats_phs(tmp_path: Path) -> None:
 
     captured: dict[str, list[str]] = {}
 
-    async def fake_tshark(args: list[str], **_: Any) -> str:
+    async def fake_tshark(args: list[str], **_: object) -> str:
         captured["args"] = args
         return FAKE_PHS
 
