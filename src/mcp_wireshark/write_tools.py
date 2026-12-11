@@ -8,11 +8,13 @@ delete existing user data without an explicit path argument).
 
 import json
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import cast
 
 from mcp.types import TextContent, Tool, ToolAnnotations
 
+from .tool_schema import create_tool
 from .utils import check_wireshark_installed, run_dumpcap, run_tshark
 from .validation import (
     MAX_DURATION_SECONDS,
@@ -24,22 +26,24 @@ from .validation import (
 
 def _additive_write(title: str) -> ToolAnnotations:
     """Annotation factory for tools that create new files / capture traffic."""
-    return ToolAnnotations(
-        title=title,
-        readOnlyHint=False,
-        destructiveHint=False,
-        idempotentHint=False,
-        openWorldHint=True,
+    return ToolAnnotations.model_validate(
+        {
+            "title": title,
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        }
     )
 
 
 WRITE_TOOLS: list[Tool] = [
-    Tool(
+    create_tool(
         name="live_capture",
         description="Capture live network traffic from an interface. Writes to a "
         "temporary pcap that is deleted after the preview is returned.",
         annotations=_additive_write("Live packet capture"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "interface": {
@@ -63,12 +67,12 @@ WRITE_TOOLS: list[Tool] = [
             "required": ["interface"],
         },
     ),
-    Tool(
+    create_tool(
         name="export_json",
         description="Export packets from a pcap file to a JSON file at output_path. "
         "Creates the output file if it does not exist; overwrites if it does.",
         annotations=_additive_write("Export packets to JSON"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -95,14 +99,14 @@ WRITE_TOOLS: list[Tool] = [
 ]
 
 
-async def handle_live_capture(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_live_capture(arguments: Mapping[str, object]) -> list[TextContent]:
     """Capture live traffic from an interface."""
-    interface = arguments["interface"]
-    duration = min(arguments.get("duration", 10), MAX_DURATION_SECONDS)
-    packet_count = arguments.get("packet_count")
+    interface = cast(str, arguments["interface"])
+    duration = min(cast("int | float", arguments.get("duration", 10)), MAX_DURATION_SECONDS)
+    packet_count = cast("int | float | None", arguments.get("packet_count"))
     if packet_count:
         packet_count = min(packet_count, MAX_PACKET_COUNT)
-    display_filter = arguments.get("display_filter")
+    display_filter = cast("str | None", arguments.get("display_filter"))
 
     temp_path: str | None = None
     try:
@@ -164,12 +168,12 @@ async def handle_live_capture(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error during live capture: {e}")]
 
 
-async def handle_export_json(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_export_json(arguments: Mapping[str, object]) -> list[TextContent]:
     """Export packets to a JSON file at the user-supplied path."""
-    file_path = arguments["file_path"]
-    output_path = arguments["output_path"]
-    packet_count = min(arguments.get("packet_count", 1000), MAX_PACKET_COUNT)
-    display_filter = arguments.get("display_filter")
+    file_path = cast(str, arguments["file_path"])
+    output_path = cast(str, arguments["output_path"])
+    packet_count = min(cast(int, arguments.get("packet_count", 1000)), MAX_PACKET_COUNT)
+    display_filter = cast("str | None", arguments.get("display_filter"))
 
     try:
         validated_path = validate_file_path(file_path)

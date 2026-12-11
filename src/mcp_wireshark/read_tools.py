@@ -7,19 +7,23 @@ call freely.
 
 import asyncio
 import json
-from typing import Any
+from collections.abc import Mapping
+from typing import cast
 
 from mcp.types import TextContent, Tool, ToolAnnotations
 
 from .iec61850 import BASE_FILTERS, format_report
 from .iec61850_capture import FieldCapture, MMSCapture
+from .tool_schema import create_tool
 from .utils import run_tshark, stream_tshark
 from .validation import MAX_PACKET_COUNT, validate_display_filter, validate_file_path
 
 
 def _read_only(title: str) -> ToolAnnotations:
     """Annotation factory for tools that don't modify any state."""
-    return ToolAnnotations(title=title, readOnlyHint=True, openWorldHint=False)
+    return ToolAnnotations.model_validate(
+        {"title": title, "readOnlyHint": True, "openWorldHint": False}
+    )
 
 
 # Curated default field sets per protocol used by ``decode_protocol``. The key
@@ -178,24 +182,24 @@ def _resolve_protocol(protocol: str) -> tuple[str, list[str] | None]:
 
 
 READ_TOOLS: list[Tool] = [
-    Tool(
+    create_tool(
         name="check_installation",
         description="Check if Wireshark/tshark is installed and return version info.",
         annotations=_read_only("Check tshark installation"),
-        inputSchema={"type": "object", "properties": {}},
+        input_schema={"type": "object", "properties": {}},
     ),
-    Tool(
+    create_tool(
         name="list_interfaces",
         description="List all network interfaces available for packet capture.",
         annotations=_read_only("List network interfaces"),
-        inputSchema={"type": "object", "properties": {}},
+        input_schema={"type": "object", "properties": {}},
     ),
-    Tool(
+    create_tool(
         name="read_pcap",
         description="Read and analyze packets from a .pcap or .pcapng file. Returns a "
         "preview of up to 5 packets in JSON plus the total match count.",
         annotations=_read_only("Read pcap file"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -215,12 +219,12 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path"],
         },
     ),
-    Tool(
+    create_tool(
         name="display_filter",
         description="Apply a Wireshark display filter to a pcap file and return a "
         "preview of matching packets.",
         annotations=_read_only("Apply display filter"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -240,13 +244,13 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path", "filter"],
         },
     ),
-    Tool(
+    create_tool(
         name="summarize_pcap",
         description="Get a high-level summary of a pcap file: I/O stats, protocol "
         "hierarchy, and top IP conversations. Prefer this over read_pcap when the "
         "goal is to characterize a capture.",
         annotations=_read_only("Summarize pcap file"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -257,11 +261,11 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path"],
         },
     ),
-    Tool(
+    create_tool(
         name="stats_by_proto",
         description="Generate the protocol hierarchy statistics for a pcap file.",
         annotations=_read_only("Protocol hierarchy stats"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -272,11 +276,11 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path"],
         },
     ),
-    Tool(
+    create_tool(
         name="follow_tcp",
         description="Follow a TCP stream by index and return its ASCII payload.",
         annotations=_read_only("Follow TCP stream"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -292,11 +296,11 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path"],
         },
     ),
-    Tool(
+    create_tool(
         name="follow_udp",
         description="Follow a UDP stream by index and return its ASCII payload.",
         annotations=_read_only("Follow UDP stream"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -312,7 +316,7 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path"],
         },
     ),
-    Tool(
+    create_tool(
         name="expert_info",
         description=(
             "Run tshark expert analysis on a pcap file. Returns warnings, errors, "
@@ -320,7 +324,7 @@ READ_TOOLS: list[Tool] = [
             "without reading individual packets."
         ),
         annotations=_read_only("Expert info analysis"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -340,7 +344,7 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path"],
         },
     ),
-    Tool(
+    create_tool(
         name="decode_protocol",
         description=(
             "Extract protocol-specific fields from a pcap file using tshark "
@@ -351,7 +355,7 @@ READ_TOOLS: list[Tool] = [
             "(e.g. only request packets, only specific stNum values)."
         ),
         annotations=_read_only("Decode protocol fields"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -392,7 +396,7 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path", "protocol"],
         },
     ),
-    Tool(
+    create_tool(
         name="protocol_stats",
         description=(
             "Run a tshark '-z' aggregate-statistics report on a pcap file and "
@@ -402,7 +406,7 @@ READ_TOOLS: list[Tool] = [
             f"pairs: {_supported_stats()}."
         ),
         annotations=_read_only("Protocol aggregate statistics"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -435,7 +439,7 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path", "protocol", "variant"],
         },
     ),
-    Tool(
+    create_tool(
         name="analyze_iec61850",
         description=(
             "Analyze an IEC 61850 capture for protocol health and return a "
@@ -446,7 +450,7 @@ READ_TOOLS: list[Tool] = [
             "slow responses). Streams matching frames and returns a bounded summary."
         ),
         annotations=_read_only("Analyze IEC 61850 health"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -475,7 +479,9 @@ READ_TOOLS: list[Tool] = [
 ]
 
 
-async def handle_check_installation(arguments: dict[str, Any] | None = None) -> list[TextContent]:
+async def handle_check_installation(
+    arguments: Mapping[str, object] | None = None,
+) -> list[TextContent]:
     """Return tshark/dumpcap version + path info."""
     del arguments
     from .utils import check_wireshark_installed
@@ -504,7 +510,9 @@ async def handle_check_installation(arguments: dict[str, Any] | None = None) -> 
     return [TextContent(type="text", text="\n".join(lines))]
 
 
-async def handle_list_interfaces(arguments: dict[str, Any] | None = None) -> list[TextContent]:
+async def handle_list_interfaces(
+    arguments: Mapping[str, object] | None = None,
+) -> list[TextContent]:
     """List interfaces visible to tshark -D."""
     del arguments
     try:
@@ -520,11 +528,11 @@ async def handle_list_interfaces(arguments: dict[str, Any] | None = None) -> lis
         return [TextContent(type="text", text=f"Error listing interfaces: {e}")]
 
 
-async def handle_read_pcap(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_read_pcap(arguments: Mapping[str, object]) -> list[TextContent]:
     """Read packets from a pcap file. Returns a 5-packet preview."""
-    file_path = arguments["file_path"]
-    packet_count = min(arguments.get("packet_count", 100), MAX_PACKET_COUNT)
-    display_filter = arguments.get("display_filter")
+    file_path = cast(str, arguments["file_path"])
+    packet_count = min(cast(int, arguments.get("packet_count", 100)), MAX_PACKET_COUNT)
+    display_filter = cast("str | None", arguments.get("display_filter"))
 
     try:
         validated_path = validate_file_path(file_path)
@@ -576,11 +584,11 @@ async def handle_read_pcap(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error reading pcap file: {e}")]
 
 
-async def handle_display_filter(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_display_filter(arguments: Mapping[str, object]) -> list[TextContent]:
     """Apply a display filter to a pcap file."""
-    file_path = arguments["file_path"]
-    filter_expr = arguments["filter"]
-    packet_count = min(arguments.get("packet_count", 100), MAX_PACKET_COUNT)
+    file_path = cast(str, arguments["file_path"])
+    filter_expr = cast(str, arguments["filter"])
+    packet_count = min(cast(int, arguments.get("packet_count", 100)), MAX_PACKET_COUNT)
 
     try:
         validated_path = validate_file_path(file_path)
@@ -623,9 +631,9 @@ async def handle_display_filter(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error applying display filter: {e}")]
 
 
-async def handle_summarize_pcap(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_summarize_pcap(arguments: Mapping[str, object]) -> list[TextContent]:
     """High-level pcap summary: I/O stats, proto hierarchy, top IP convs."""
-    file_path = arguments["file_path"]
+    file_path = cast(str, arguments["file_path"])
 
     try:
         validated_path = validate_file_path(file_path)
@@ -662,9 +670,9 @@ async def handle_summarize_pcap(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error summarizing pcap: {e}")]
 
 
-async def handle_stats_by_proto(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_stats_by_proto(arguments: Mapping[str, object]) -> list[TextContent]:
     """Protocol hierarchy statistics."""
-    file_path = arguments["file_path"]
+    file_path = cast(str, arguments["file_path"])
 
     try:
         validated_path = validate_file_path(file_path)
@@ -686,9 +694,9 @@ async def handle_stats_by_proto(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error generating statistics: {e}")]
 
 
-async def handle_follow_tcp(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_follow_tcp(arguments: Mapping[str, object]) -> list[TextContent]:
     """Follow a TCP stream and return its ASCII payload."""
-    file_path = arguments["file_path"]
+    file_path = cast(str, arguments["file_path"])
     stream_id = arguments.get("stream_id", 0)
 
     try:
@@ -713,9 +721,9 @@ async def handle_follow_tcp(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error following TCP stream: {e}")]
 
 
-async def handle_follow_udp(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_follow_udp(arguments: Mapping[str, object]) -> list[TextContent]:
     """Follow a UDP stream and return its ASCII payload."""
-    file_path = arguments["file_path"]
+    file_path = cast(str, arguments["file_path"])
     stream_id = arguments.get("stream_id", 0)
 
     try:
@@ -740,9 +748,9 @@ async def handle_follow_udp(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error following UDP stream: {e}")]
 
 
-async def handle_expert_info(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_expert_info(arguments: Mapping[str, object]) -> list[TextContent]:
     """Run ``tshark -z expert,<severity>`` and return grouped findings."""
-    file_path = arguments["file_path"]
+    file_path = cast(str, arguments["file_path"])
     severity = arguments.get("severity", "warn")
 
     try:
@@ -776,13 +784,15 @@ async def handle_expert_info(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error running expert analysis: {e}")]
 
 
-async def handle_decode_protocol(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_decode_protocol(arguments: Mapping[str, object]) -> list[TextContent]:
     """Extract per-packet protocol fields via ``tshark -T fields -e ...``."""
-    file_path = arguments["file_path"]
+    file_path = cast(str, arguments["file_path"])
     protocol = arguments["protocol"]
     user_fields = arguments.get("fields")
-    user_filter = arguments.get("filter")
-    packet_count = min(int(arguments.get("packet_count", 50)), MAX_PACKET_COUNT)
+    user_filter = cast("str | None", arguments.get("filter"))
+    packet_count = min(
+        int(cast("int | float | str", arguments.get("packet_count", 50))), MAX_PACKET_COUNT
+    )
 
     try:
         validated_path = validate_file_path(file_path)
@@ -869,12 +879,12 @@ async def handle_decode_protocol(arguments: dict[str, Any]) -> list[TextContent]
         return [TextContent(type="text", text=f"Error decoding protocol: {e}")]
 
 
-async def handle_protocol_stats(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_protocol_stats(arguments: Mapping[str, object]) -> list[TextContent]:
     """Run a whitelisted ``tshark -z`` aggregate-statistics variant."""
-    file_path = arguments["file_path"]
+    file_path = cast(str, arguments["file_path"])
     protocol = arguments.get("protocol", "")
     variant = arguments.get("variant", "")
-    max_lines = int(arguments.get("max_lines", 100))
+    max_lines = int(cast("int | float | str", arguments.get("max_lines", 100)))
     if max_lines <= 0:
         max_lines = 100
 
@@ -931,11 +941,11 @@ async def handle_protocol_stats(arguments: dict[str, Any]) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error running stats: {e}")]
 
 
-async def handle_analyze_iec61850(arguments: dict[str, Any]) -> list[TextContent]:
+async def handle_analyze_iec61850(arguments: Mapping[str, object]) -> list[TextContent]:
     """Analyze GOOSE/SV/MMS health and return a worst-first text report."""
-    file_path = arguments["file_path"]
+    file_path = cast(str, arguments["file_path"])
     protocol = str(arguments.get("protocol", "")).strip().lower()
-    user_filter = arguments.get("filter")
+    user_filter = cast("str | None", arguments.get("filter"))
 
     try:
         if protocol not in BASE_FILTERS:

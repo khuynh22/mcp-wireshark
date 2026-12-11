@@ -1,6 +1,6 @@
 """Type definitions for MCP Wireshark."""
 
-from typing import Any, TypedDict
+from typing import TypedDict
 
 
 class PacketInfo(TypedDict, total=False):
@@ -13,7 +13,7 @@ class PacketInfo(TypedDict, total=False):
     protocol: str
     length: int
     info: str
-    layers: dict[str, Any]
+    layers: dict[str, object]
 
 
 class InterfaceInfo(TypedDict):

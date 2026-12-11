@@ -30,10 +30,31 @@ async def _analyze(client: ClientSession, capture: Path, protocol: str, **argume
     result = await client.call_tool(
         "analyze_iec61850", {"file_path": str(capture), "protocol": protocol, **arguments}
     )
-    assert not result.isError
+    assert not result.model_dump(by_alias=True)["isError"]
     (content,) = result.content
     assert isinstance(content, TextContent)
     return content.text
+
+
+async def test_stdio_tool_registration() -> None:
+    async with _client() as client:
+        tools = {
+            tool.name: tool.model_dump(by_alias=True) for tool in (await client.list_tools()).tools
+        }
+        installed = await client.call_tool("check_installation")
+        invalid = await client.call_tool("read_pcap", {"file_path": 123})
+
+    assert tools["read_pcap"]["inputSchema"]["required"] == ["file_path"]
+    assert tools["read_pcap"]["annotations"]["readOnlyHint"] is True
+    assert tools["export_json"]["annotations"]["readOnlyHint"] is False
+    assert not installed.model_dump(by_alias=True)["isError"]
+    (content,) = installed.content
+    assert isinstance(content, TextContent)
+    assert "tshark" in content.text.lower()
+    assert invalid.model_dump(by_alias=True)["isError"] is True
+    (content,) = invalid.content
+    assert isinstance(content, TextContent)
+    assert "Input validation error" in content.text
 
 
 @pytest.mark.parametrize(
