@@ -109,6 +109,13 @@ jobs:
           file: ./coverage.xml
           fail_ci_if_error: false
 
+      - name: Test with the minimum MCP SDK
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: |
+          pip install 'mcp==1.22.0'
+          mypy src
+          pytest --no-cov
+
   # Build job - only runs on main branch pushes and PRs
   build:
     name: Build Package

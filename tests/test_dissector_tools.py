@@ -74,7 +74,7 @@ def test_all_dissector_tools_are_read_only() -> None:
         if tool.name not in DISSECTOR_TOOL_NAMES:
             continue
         assert tool.annotations is not None
-        assert tool.annotations.readOnlyHint is True
+        assert tool.annotations.model_dump(by_alias=True)["readOnlyHint"] is True
 
 
 # --- expert_info ------------------------------------------------------------

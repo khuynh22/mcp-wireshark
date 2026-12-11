@@ -13,6 +13,7 @@ from typing import Any
 
 from mcp.types import TextContent, Tool, ToolAnnotations
 
+from .tool_schema import create_tool
 from .utils import check_wireshark_installed, run_dumpcap, run_tshark
 from .validation import (
     MAX_DURATION_SECONDS,
@@ -24,22 +25,24 @@ from .validation import (
 
 def _additive_write(title: str) -> ToolAnnotations:
     """Annotation factory for tools that create new files / capture traffic."""
-    return ToolAnnotations(
-        title=title,
-        readOnlyHint=False,
-        destructiveHint=False,
-        idempotentHint=False,
-        openWorldHint=True,
+    return ToolAnnotations.model_validate(
+        {
+            "title": title,
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        }
     )
 
 
 WRITE_TOOLS: list[Tool] = [
-    Tool(
+    create_tool(
         name="live_capture",
         description="Capture live network traffic from an interface. Writes to a "
         "temporary pcap that is deleted after the preview is returned.",
         annotations=_additive_write("Live packet capture"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "interface": {
@@ -63,12 +66,12 @@ WRITE_TOOLS: list[Tool] = [
             "required": ["interface"],
         },
     ),
-    Tool(
+    create_tool(
         name="export_json",
         description="Export packets from a pcap file to a JSON file at output_path. "
         "Creates the output file if it does not exist; overwrites if it does.",
         annotations=_additive_write("Export packets to JSON"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {

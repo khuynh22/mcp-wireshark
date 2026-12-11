@@ -13,13 +13,16 @@ from mcp.types import TextContent, Tool, ToolAnnotations
 
 from .iec61850 import BASE_FILTERS, format_report
 from .iec61850_capture import FieldCapture, MMSCapture
+from .tool_schema import create_tool
 from .utils import run_tshark, stream_tshark
 from .validation import MAX_PACKET_COUNT, validate_display_filter, validate_file_path
 
 
 def _read_only(title: str) -> ToolAnnotations:
     """Annotation factory for tools that don't modify any state."""
-    return ToolAnnotations(title=title, readOnlyHint=True, openWorldHint=False)
+    return ToolAnnotations.model_validate(
+        {"title": title, "readOnlyHint": True, "openWorldHint": False}
+    )
 
 
 # Curated default field sets per protocol used by ``decode_protocol``. The key
@@ -178,24 +181,24 @@ def _resolve_protocol(protocol: str) -> tuple[str, list[str] | None]:
 
 
 READ_TOOLS: list[Tool] = [
-    Tool(
+    create_tool(
         name="check_installation",
         description="Check if Wireshark/tshark is installed and return version info.",
         annotations=_read_only("Check tshark installation"),
-        inputSchema={"type": "object", "properties": {}},
+        input_schema={"type": "object", "properties": {}},
     ),
-    Tool(
+    create_tool(
         name="list_interfaces",
         description="List all network interfaces available for packet capture.",
         annotations=_read_only("List network interfaces"),
-        inputSchema={"type": "object", "properties": {}},
+        input_schema={"type": "object", "properties": {}},
     ),
-    Tool(
+    create_tool(
         name="read_pcap",
         description="Read and analyze packets from a .pcap or .pcapng file. Returns a "
         "preview of up to 5 packets in JSON plus the total match count.",
         annotations=_read_only("Read pcap file"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -215,12 +218,12 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path"],
         },
     ),
-    Tool(
+    create_tool(
         name="display_filter",
         description="Apply a Wireshark display filter to a pcap file and return a "
         "preview of matching packets.",
         annotations=_read_only("Apply display filter"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -240,13 +243,13 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path", "filter"],
         },
     ),
-    Tool(
+    create_tool(
         name="summarize_pcap",
         description="Get a high-level summary of a pcap file: I/O stats, protocol "
         "hierarchy, and top IP conversations. Prefer this over read_pcap when the "
         "goal is to characterize a capture.",
         annotations=_read_only("Summarize pcap file"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -257,11 +260,11 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path"],
         },
     ),
-    Tool(
+    create_tool(
         name="stats_by_proto",
         description="Generate the protocol hierarchy statistics for a pcap file.",
         annotations=_read_only("Protocol hierarchy stats"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -272,11 +275,11 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path"],
         },
     ),
-    Tool(
+    create_tool(
         name="follow_tcp",
         description="Follow a TCP stream by index and return its ASCII payload.",
         annotations=_read_only("Follow TCP stream"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -292,11 +295,11 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path"],
         },
     ),
-    Tool(
+    create_tool(
         name="follow_udp",
         description="Follow a UDP stream by index and return its ASCII payload.",
         annotations=_read_only("Follow UDP stream"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -312,7 +315,7 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path"],
         },
     ),
-    Tool(
+    create_tool(
         name="expert_info",
         description=(
             "Run tshark expert analysis on a pcap file. Returns warnings, errors, "
@@ -320,7 +323,7 @@ READ_TOOLS: list[Tool] = [
             "without reading individual packets."
         ),
         annotations=_read_only("Expert info analysis"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -340,7 +343,7 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path"],
         },
     ),
-    Tool(
+    create_tool(
         name="decode_protocol",
         description=(
             "Extract protocol-specific fields from a pcap file using tshark "
@@ -351,7 +354,7 @@ READ_TOOLS: list[Tool] = [
             "(e.g. only request packets, only specific stNum values)."
         ),
         annotations=_read_only("Decode protocol fields"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -392,7 +395,7 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path", "protocol"],
         },
     ),
-    Tool(
+    create_tool(
         name="protocol_stats",
         description=(
             "Run a tshark '-z' aggregate-statistics report on a pcap file and "
@@ -402,7 +405,7 @@ READ_TOOLS: list[Tool] = [
             f"pairs: {_supported_stats()}."
         ),
         annotations=_read_only("Protocol aggregate statistics"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
@@ -435,7 +438,7 @@ READ_TOOLS: list[Tool] = [
             "required": ["file_path", "protocol", "variant"],
         },
     ),
-    Tool(
+    create_tool(
         name="analyze_iec61850",
         description=(
             "Analyze an IEC 61850 capture for protocol health and return a "
@@ -446,7 +449,7 @@ READ_TOOLS: list[Tool] = [
             "slow responses). Streams matching frames and returns a bounded summary."
         ),
         annotations=_read_only("Analyze IEC 61850 health"),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "file_path": {
